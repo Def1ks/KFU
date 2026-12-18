@@ -1,7 +1,10 @@
+///Товар
 namespace CatalogApp.Models;
 
 /// <summary>
-/// Товар: название и цена. decimal — чтобы не терять копейки.
+/// Товар каталога.
+/// Name  — название (строка).
+/// Price — цена. Тип decimal
 /// </summary>
 public class Product
 {

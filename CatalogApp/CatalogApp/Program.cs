@@ -2,20 +2,26 @@ using CatalogApp.Checks;
 using CatalogApp.Data;
 using CatalogApp.Services;
 
-// Режим проверок: dotnet run -- --test
+// Program.cs — только ввод/вывод 
+
+// Режим автопроверок: dotnet run -- --test
+// Если передали аргумент --test, запускаем сценарии и сразу выходим.
 if (args.Length > 0 && args[0] == "--test")
 {
     int exitCode = CatalogChecks.RunAll();
     Environment.Exit(exitCode);
 }
 
-// Обычный интерактивный режим
+// --- Обычный интерактивный режим ---
+
+// Данные создаём один раз при старте (в памяти, без файлов и БД).
 var roots = SampleData.Create();
 var catalog = new CatalogService(roots);
 
 Console.WriteLine("=== Каталог категорий и товаров ===");
 Console.WriteLine();
 
+// Цикл меню, пока пользователь не выберет «0 — Выход».
 bool running = true;
 while (running)
 {
@@ -38,6 +44,7 @@ while (running)
             Console.WriteLine("Выход.");
             break;
         default:
+            // Любой другой ввод — не падаем, просто сообщаем.
             Console.WriteLine("Неизвестная команда. Введите 0–3.");
             break;
     }
@@ -66,6 +73,7 @@ static void SearchByName(CatalogService catalog)
     Console.Write("Часть названия (без учёта регистра): ");
     string? part = Console.ReadLine();
 
+    // Ранний выход: пустой запрос не отправляем в сервис.
     if (string.IsNullOrWhiteSpace(part))
     {
         Console.WriteLine("Пустой запрос — ничего не ищем.");
@@ -77,6 +85,7 @@ static void SearchByName(CatalogService catalog)
 
     foreach (var p in found)
     {
+        // :F2 — два знака после запятой (копейки).
         Console.WriteLine($"  * {p.Name} — {p.Price:F2} руб.");
     }
 }
@@ -88,25 +97,28 @@ static void FilterByPrice(CatalogService catalog)
     Console.Write("Максимальная цена: ");
     string? maxRaw = Console.ReadLine();
 
-    // Валидация: не число / пусто / отрицательное
+    // Проверка min: не число / пусто / отрицательное → сообщение и выход из метода.
     if (!CatalogService.TryParsePrice(minRaw, out decimal minPrice))
     {
         Console.WriteLine("Ошибка: минимальная цена должна быть неотрицательным числом.");
         return;
     }
 
+    // То же для max.
     if (!CatalogService.TryParsePrice(maxRaw, out decimal maxPrice))
     {
         Console.WriteLine("Ошибка: максимальная цена должна быть неотрицательным числом.");
         return;
     }
 
+    // min > max — отдельная проверка (числа уже корректные, но диапазон бессмысленный).
     if (!CatalogService.IsValidPriceRange(minPrice, maxPrice))
     {
         Console.WriteLine("Ошибка: min не может быть больше max.");
         return;
     }
 
+    // Здесь ввод уже валидный — можно вызывать бизнес-логику.
     var (products, total) = catalog.FilterByPrice(minPrice, maxPrice);
     Console.WriteLine($"Найдено позиций: {products.Count}");
     Console.WriteLine($"Общая стоимость: {total:F2} руб.");

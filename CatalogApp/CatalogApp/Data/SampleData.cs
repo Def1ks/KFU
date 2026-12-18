@@ -1,19 +1,21 @@
+/// Стартовые данные
 using CatalogApp.Models;
 
 namespace CatalogApp.Data;
 
 /// <summary>
-/// Стартовый набор данных в памяти.
-/// Есть вложенность минимум в 3 уровня и хотя бы одна пустая категория.
+/// Стартовые данные каталога. Всё в памяти (List), без файлов и базы данных.
 /// </summary>
 public static class SampleData
 {
     public static List<Category> Create()
     {
-        // Уровень 1
+        // --- Создаём узлы по уровням ---
+
+        // Уровень 1 (корни)
         var electronics = new Category("Электроника");
         var clothing = new Category("Одежда");
-        var emptyCategory = new Category("Пустая категория"); // 0 товаров, 0 детей
+        var emptyCategory = new Category("Пустая категория"); // специально без товаров и детей
 
         // Уровень 2
         var smartphones = new Category("Смартфоны");
@@ -25,7 +27,9 @@ public static class SampleData
         var android = new Category("Android");
         var ios = new Category("iOS");
 
-        // Товары
+        // --- Товары (цены — decimal, суффикс m) ---
+        // m = decimal literal, чтобы не было double и ошибок с деньгами.
+
         android.Products.Add(new Product("Samsung Galaxy A54", 28990.00m));
         android.Products.Add(new Product("Xiaomi Redmi Note 13", 15990.50m));
         android.Products.Add(new Product("Google Pixel 8", 54990.00m));
@@ -43,7 +47,8 @@ public static class SampleData
         women.Products.Add(new Product("Платье летнее", 4590.00m));
         women.Products.Add(new Product("Юбка", 2190.00m));
 
-        // Сборка дерева (3+ уровня: Электроника → Смартфоны → Android/iOS)
+        // --- Связываем дерево: родитель.Children.Add(ребёнок) ---
+        // Электроника → Смартфоны → Android / iOS  (вот тут 3 уровня)
         smartphones.Children.Add(android);
         smartphones.Children.Add(ios);
 
@@ -53,6 +58,9 @@ public static class SampleData
         clothing.Children.Add(men);
         clothing.Children.Add(women);
 
+        // Пустая категория в Children никого не добавляем — она остаётся листом с 0 товаров.
+
+        // Возвращаем только корни; всё остальное доступно через Children.
         return new List<Category> { electronics, clothing, emptyCategory };
     }
 }

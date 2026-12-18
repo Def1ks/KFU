@@ -1,13 +1,15 @@
+/// Бизнес логика
 using CatalogApp.Models;
 
 namespace CatalogApp.Services;
 
 /// <summary>
-/// Бизнес-логика каталога. Не читает и не пишет в консоль —
-/// только работает с данными и возвращает результаты.
+/// Он только считает, ищет и фильтрует данные.
+/// Вывод на экран делает Program.cs — так разделена ответственность (I/O отдельно от логики).
 /// </summary>
 public class CatalogService
 {
+    // Корневые категории (верхний уровень дерева). readonly — список задаётся один раз в конструкторе.
     private readonly List<Category> _rootCategories;
 
     public CatalogService(List<Category> rootCategories)
@@ -15,26 +17,42 @@ public class CatalogService
         _rootCategories = rootCategories;
     }
 
+    // Даём снаружи только чтение, чтобы случайно не поменяли дерево извне.
     public IReadOnlyList<Category> RootCategories => _rootCategories;
 
+    // РЕКУРСИЯ №1: подсчёт товаров в ветке
     /// <summary>
-    /// Рекурсивный подсчёт товаров в ветке:
-    /// свои товары + все товары из вложенных подкатегорий.
+    /// Считает товары в категории вместе со всеми вложенными подкатегориями.
+    /// 1) Базовый случай — когда у категории нет детей (Children.Count == 0).
+    ///    Тогда просто возвращаем число своих товаров. Рекурсия здесь останавливается.
+    /// 2) Рекурсивный шаг — для каждой дочерней категории вызываем этот же метод
+    ///    и прибавляем результат к своему count.
+    /// 3) Стек вызовов: у каждого вызова свои локальные переменные (category, count).
+    ///    Они не пересекаются с другими вызовами. Когда доходим до листа дерева,
+    ///    стек начинает «сворачиваться» обратно, и числа суммируются вверх.
     ///
-    /// Базовый случай: у категории нет дочерних — возвращаем только Products.Count.
-    /// Рекурсивный шаг: для каждой дочерней вызываем CountProductsRecursive и суммируем.
-    /// На каждом уровне стека свои category и локальная переменная count.
+    /// Пример: Электроника → Смартфоны → Android
+    ///   Count(Электроника)
+    ///     → Count(Смартфоны)
+    ///         → Count(Android)  // базовый случай: 3
+    ///         → Count(iOS)      // базовый случай: 2
+    ///     → Count(Ноутбуки)     // базовый случай: 3
+    ///   Итого: 3+2+3 = 8
     /// </summary>
     public int CountProductsRecursive(Category category)
     {
-        // Свои товары
+        // Сначала считаем товары именно этой категории (не детей).
         int count = category.Products.Count;
 
-        // Базовый случай: нет дочерних категорий — рекурсия останавливается
+        // === БАЗОВЫЙ СЛУЧАЙ ===
+        // Если дочерних категорий нет — дальше идти некуда, возвращаем count.
+        // Без этого условия рекурсия бы не остановилась.
         if (category.Children.Count == 0)
             return count;
 
-        // Рекурсивный шаг: обходим каждую подкатегорию
+        // === РЕКУРСИВНЫЙ ШАГ ===
+        // Для каждой подкатегории вызываем тот же метод.
+        // Результат (число товаров в подветке) прибавляем к своему count.
         foreach (var child in category.Children)
         {
             count += CountProductsRecursive(child);
@@ -43,28 +61,42 @@ public class CatalogService
         return count;
     }
 
+    // РЕКУРСИЯ №2: вывод дерева
     /// <summary>
-    /// Собирает строки дерева категорий.
-    /// level — глубина (для отступов). Передаём Action, чтобы не писать в Console здесь.
-    /// Базовый случай тот же: Children.Count == 0 — дальше не идём.
+    /// Печатает одну категорию и рекурсивно все её подкатегории.
+    ///
+    /// Параметры:
+    /// - category — текущий узел дерева;
+    /// - level    — глубина (0 = корень). Нужен, чтобы сделать отступ и показать вложенность;
+    /// - writeLine — делегат Action&lt;string&gt;. Сервис не пишет в Console сам:
+    ///   снаружи передаём Console.WriteLine (или любой другой способ вывода).
+    ///   Так логика остаётся независимой от консоли.
+    ///
+    /// Базовый случай и рекурсивный шаг — те же, что в CountProductsRecursive:
+    /// нет детей → выходим; есть дети → вызываем PrintCategory для каждого с level + 1.
     /// </summary>
     public void PrintCategory(Category category, int level, Action<string> writeLine)
     {
+        // Отступ: на каждый уровень — 2 пробела. level=0 → без отступа, level=1 → 2 пробела и т.д.
         string indent = new string(' ', level * 2);
+
+        // Количество товаров во всей ветке (свои + все вложенные) — через рекурсивный подсчёт.
         int totalInBranch = CountProductsRecursive(category);
         writeLine($"{indent}- {category.Name} (товаров в ветке: {totalInBranch})");
 
-        // Свои товары (не рекурсия, просто вывод)
+        // Свои товары этой категории (это не рекурсия, просто цикл по списку).
         foreach (var product in category.Products)
         {
             writeLine($"{indent}  * {product.Name} — {product.Price:F2} руб.");
         }
 
-        // Базовый случай: дочерних нет — выходим
+        // === БАЗОВЫЙ СЛУЧАЙ ===
+        // Нет подкатегорий — рекурсию дальше не запускаем.
         if (category.Children.Count == 0)
             return;
 
-        // Рекурсивный шаг: печатаем каждую подкатегорию с level + 1
+        // === РЕКУРСИВНЫЙ ШАГ ===
+        // Печатаем каждую дочернюю категорию, увеличивая level на 1 (глубже = больше отступ).
         foreach (var child in category.Children)
         {
             PrintCategory(child, level + 1, writeLine);
@@ -72,7 +104,7 @@ public class CatalogService
     }
 
     /// <summary>
-    /// Выводит всё дерево, начиная с корней.
+    /// Точка входа для вывода всего дерева: обходим корневые категории с level = 0.
     /// </summary>
     public void PrintTree(Action<string> writeLine)
     {
@@ -82,16 +114,20 @@ public class CatalogService
         }
     }
 
+    // Поиск по названию
     /// <summary>
-    /// Поиск товаров по части названия без учёта регистра.
-    /// Обходит всё дерево рекурсивно.
+    /// Ищет товары по части названия без учёта регистра.
+    /// Пример: "iphone", "IPHONE", "iPhOnE" — найдут одни и те же товары.
     /// </summary>
     public List<Product> FindByName(string namePart)
     {
         var result = new List<Product>();
+
+        // Ранний выход: пустой запрос — сразу пустой список, без обхода дерева.
         if (string.IsNullOrWhiteSpace(namePart))
             return result;
 
+        // Приводим к нижнему регистру один раз, чтобы сравнивать одинаково.
         string needle = namePart.Trim().ToLowerInvariant();
 
         foreach (var root in _rootCategories)
@@ -103,34 +139,39 @@ public class CatalogService
     }
 
     /// <summary>
-    /// Рекурсивный обход для поиска по имени.
+    /// Рекурсивный обход дерева при поиске.
+    /// Сначала проверяем товары текущей категории, потом уходим в детей.
+    /// Базовый случай: Children.Count == 0 — выходим.
     /// </summary>
     private void CollectByName(Category category, string needleLower, List<Product> result)
     {
         foreach (var product in category.Products)
         {
+            // ToLowerInvariant — чтобы регистр не мешал (Invariant = без зависимости от локали).
             if (product.Name.ToLowerInvariant().Contains(needleLower))
                 result.Add(product);
         }
 
-        // Базовый случай: нет детей — выходим
+        // Базовый случай
         if (category.Children.Count == 0)
             return;
 
+        // Рекурсивный шаг
         foreach (var child in category.Children)
         {
             CollectByName(child, needleLower, result);
         }
     }
 
+    // Фильтр по цене + сумма
     /// <summary>
-    /// Фильтр по диапазону цены [minPrice; maxPrice].
-    /// Возвращает найденные товары и их суммарную стоимость.
+    /// Находит товары в диапазоне [minPrice; maxPrice] и считает их общую стоимость.
+    /// Возвращает кортеж (список товаров, сумма) — удобно, не нужны out-параметры.
     /// </summary>
     public (List<Product> Products, decimal TotalSum) FilterByPrice(decimal minPrice, decimal maxPrice)
     {
         var result = new List<Product>();
-        decimal sum = 0m;
+        decimal sum = 0m; // 
 
         foreach (var root in _rootCategories)
         {
@@ -140,6 +181,10 @@ public class CatalogService
         return (result, sum);
     }
 
+    /// <summary>
+    /// Рекурсивный обход при фильтре по цене.
+    /// ref sum — чтобы все вызовы писали в одну и ту же переменную суммы.
+    /// </summary>
     private void CollectByPrice(
         Category category,
         decimal minPrice,
@@ -149,6 +194,7 @@ public class CatalogService
     {
         foreach (var product in category.Products)
         {
+            // Включительные границы: цена от min до max включительно.
             if (product.Price >= minPrice && product.Price <= maxPrice)
             {
                 result.Add(product);
@@ -156,18 +202,25 @@ public class CatalogService
             }
         }
 
+        // Базовый случай
         if (category.Children.Count == 0)
             return;
 
+        // Рекурсивный шаг
         foreach (var child in category.Children)
         {
             CollectByPrice(child, minPrice, maxPrice, result, ref sum);
         }
     }
 
+    // Валидация ввода 
     /// <summary>
-    /// Парсит строку в decimal-цену.
-    /// false — пустая строка, буквы, отрицательное число и т.п.
+    /// Пытается разобрать строку как цену.
+    /// Возвращает false, если:
+    /// - строка пустая или из пробелов;
+    /// - это не число (буквы, мусор);
+    /// - число отрицательное (цена не может быть &lt; 0).
+    ///
     /// </summary>
     public static bool TryParsePrice(string? input, out decimal price)
     {
@@ -179,7 +232,7 @@ public class CatalogService
         if (!decimal.TryParse(input.Trim(), out price))
             return false;
 
-        // Отрицательные цены не допускаем
+        // Отрицательные цены отсекаем отдельно.
         if (price < 0)
             return false;
 
@@ -187,7 +240,8 @@ public class CatalogService
     }
 
     /// <summary>
-    /// Проверяет диапазон: min и max уже распарсены, min не должен быть больше max.
+    /// Проверка диапазона: min не должен быть больше max.
+    /// Вынесено отдельно, чтобы не дублировать условие в Program и в проверках.
     /// </summary>
     public static bool IsValidPriceRange(decimal minPrice, decimal maxPrice)
     {
