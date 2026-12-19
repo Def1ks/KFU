@@ -3,9 +3,6 @@ using CatalogApp.Models;
 
 namespace CatalogApp.Data;
 
-/// <summary>
-/// Стартовые данные каталога. Всё в памяти (List), без файлов и базы данных.
-/// </summary>
 public static class SampleData
 {
     public static List<Category> Create()

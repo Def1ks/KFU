@@ -1,16 +1,10 @@
+//Для проведения тестирования
 using CatalogApp.Data;
 using CatalogApp.Models;
 using CatalogApp.Services;
 
 namespace CatalogApp.Checks;
 
-/// <summary>
-/// Проверочные сценарии без внешних фреймворков (xUnit/NUnit).
-/// Запуск: dotnet run -- --test
-///
-/// Зачем: показать преподу, что код реально проверяется по требованиям:
-/// ошибочный ввод, пустая категория, рекурсивный подсчёт, поиск, фильтр + сумма.
-/// </summary>
 public static class CatalogChecks
 {
     public static int RunAll()
@@ -33,7 +27,7 @@ public static class CatalogChecks
             }
         }
 
-        Console.WriteLine("=== Проверочные сценарии ===\n");
+        Console.WriteLine(" Проверочные сценарии \n");
 
         var data = SampleData.Create();
         var service = new CatalogService(data);

@@ -12,9 +12,7 @@ if (args.Length > 0 && args[0] == "--test")
     Environment.Exit(exitCode);
 }
 
-// --- Обычный интерактивный режим ---
-
-// Данные создаём один раз при старте (в памяти, без файлов и БД).
+// Данные создаём один раз при старте
 var roots = SampleData.Create();
 var catalog = new CatalogService(roots);
 
@@ -85,7 +83,6 @@ static void SearchByName(CatalogService catalog)
 
     foreach (var p in found)
     {
-        // :F2 — два знака после запятой (копейки).
         Console.WriteLine($"  * {p.Name} — {p.Price:F2} руб.");
     }
 }
